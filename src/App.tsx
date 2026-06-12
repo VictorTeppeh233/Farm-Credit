@@ -6,7 +6,7 @@ import OnboardingView from './components/OnboardingView';
 import LedgerInputView from './components/LedgerInputView';
 import AdminApprovalView from './components/AdminApprovalView';
 import PassportGeneratorView from './components/PassportGeneratorView';
-import { Sprout, UserPlus, ClipboardList, ShieldAlert, Award, RefreshCw, AlertCircle, CheckCircle, Wifi } from 'lucide-react';
+import { Sprout, UserPlus, ClipboardList, ShieldAlert, Award, RefreshCw, AlertCircle, CheckCircle, Wifi, Menu, X } from 'lucide-react';
 
 export default function App() {
   // 1. Core State
@@ -23,6 +23,9 @@ export default function App() {
   
   // Alerts / Toasts
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'info'; text: string } | null>(null);
+
+  // Mobile Menu Navigation
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // 2. Initialize from localStorage or fallback to Mock Data
   useEffect(() => {
@@ -209,208 +212,374 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 5000);
   };
 
-  return (
-    <div className="min-h-screen bg-stone-50 text-stone-900 flex flex-col antialiased">
-      {/* 1. Offline Alert Tracker bar */}
-      <OfflineAlert
-        isSimulatedOffline={isSimulatedOffline}
-        setIsSimulatedOffline={setIsSimulatedOffline}
-      />
+  // 5. Active Profile and stats calculation for upper dashboard metrics
+  const activeFarmer = profiles.find((p) => p.id === selectedFarmerId) || profiles[0];
+  const activeFarmerTransactions = activeFarmer ? transactions.filter((t) => t.farmer_id === activeFarmer.id) : [];
+  const verifiedTransactions = activeFarmerTransactions.filter((t) => t.status === 'Verified');
 
-      {/* 2. Top Navigation header */}
-      <header className="bg-emerald-900 text-white shadow-md py-4 px-4 sm:px-6 border-b border-emerald-950">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          {/* Logo & Headline */}
-          <div className="flex items-center gap-3">
-            <div className="bg-emerald-800 p-2.5 rounded-xl border border-emerald-700 shadow-sm flex items-center justify-center">
-              <Sprout className="w-5.5 h-5.5 text-emerald-300" />
+  const activeFarmerTotalRevenue = verifiedTransactions.reduce((sum, t) => sum + t.total_value_ghs, 0);
+  const activeFarmerTotalBags = verifiedTransactions.reduce((sum, t) => sum + t.quantity_bags, 0);
+  const activeFarmerDataIntegrity = activeFarmerTransactions.length > 0
+    ? Math.round((verifiedTransactions.length / activeFarmerTransactions.length) * 100)
+    : 0;
+
+  const activeFarmerInitials = activeFarmer
+    ? activeFarmer.full_name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .substring(0, 2)
+        .toUpperCase()
+    : 'FI';
+
+  return (
+    <div className="min-h-screen bg-[#F9FAF9] text-stone-900 flex flex-col md:flex-row font-sans antialiased">
+      {/* SECTION A: DESKTOP SLEEK SIDEBAR - LEFT */}
+      <aside className="hidden md:flex flex-col w-64 bg-emerald-950 text-white shrink-0 border-r border-emerald-900 select-none relative z-10">
+        {/* Sidebar Header */}
+        <div className="p-6 flex items-center gap-3 border-b border-emerald-900/50">
+          <div className="w-8 h-8 bg-emerald-400 rounded-lg flex items-center justify-center font-bold text-emerald-950 shrink-0 shadow-sm shadow-emerald-400/20">
+            <Sprout className="w-4.5 h-4.5" />
+          </div>
+          <div>
+            <span className="font-bold text-base tracking-tight text-emerald-50 block leading-tight">AgriGrow</span>
+            <span className="font-mono text-[9px] text-emerald-400 font-bold uppercase tracking-widest block">Ghana FinTech</span>
+          </div>
+        </div>
+
+        {/* Desktop Sidebar Navigation List */}
+        <nav className="flex-1 px-3 py-6 space-y-1.5" id="main-navigation-sidebar">
+          {/* Item 1 */}
+          <button
+            onClick={() => setActiveTab('ledger')}
+            className={`w-full flex items-center px-4 py-3 rounded-xl text-left text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeTab === 'ledger'
+                ? 'bg-emerald-800 text-emerald-50 shadow-inner'
+                : 'hover:bg-emerald-900/40 text-emerald-300 hover:text-emerald-100'
+            }`}
+          >
+            <span className="mr-3 opacity-60 font-mono text-xs font-normal">01.</span>
+            Sales Ledger
+          </button>
+
+          {/* Item 2 */}
+          <button
+            onClick={() => setActiveTab('onboarding')}
+            className={`w-full flex items-center px-4 py-3 rounded-xl text-left text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeTab === 'onboarding'
+                ? 'bg-emerald-800 text-emerald-50 shadow-inner'
+                : 'hover:bg-emerald-900/40 text-emerald-300 hover:text-emerald-100'
+            }`}
+          >
+            <span className="mr-3 opacity-60 font-mono text-xs font-normal">02.</span>
+            Enroll Farmer
+          </button>
+
+          {/* Item 3 */}
+          <button
+            onClick={() => setActiveTab('admin')}
+            className={`w-full flex items-center px-4 py-3 rounded-xl text-left text-xs sm:text-sm font-semibold transition-all cursor-pointer relative ${
+              activeTab === 'admin'
+                ? 'bg-emerald-800 text-emerald-50 shadow-inner'
+                : 'hover:bg-emerald-900/40 text-emerald-300 hover:text-emerald-100'
+            }`}
+          >
+            <span className="mr-3 opacity-60 font-mono text-xs font-normal">03.</span>
+            Auditor Verify
+            {transactions.filter((t) => t.status === 'Pending').length > 0 && (
+              <span className="ml-auto bg-amber-500 text-amber-950 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center font-mono shrink-0 shadow-sm shadow-amber-500/20 animate-pulse">
+                {transactions.filter((t) => t.status === 'Pending').length}
+              </span>
+            )}
+          </button>
+
+          {/* Item 4 */}
+          <button
+            onClick={() => setActiveTab('passport')}
+            className={`w-full flex items-center px-4 py-3 rounded-xl text-left text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              activeTab === 'passport'
+                ? 'bg-emerald-800 text-emerald-50 shadow-inner'
+                : 'hover:bg-emerald-900/40 text-emerald-300 hover:text-emerald-100'
+            }`}
+          >
+            <span className="mr-3 opacity-60 font-mono text-xs font-normal">04.</span>
+            Credit Passport
+          </button>
+        </nav>
+
+        {/* Sidebar Footer Showing Profile Info */}
+        {activeFarmer && (
+          <div className="p-4 m-3 bg-emerald-900/30 border border-emerald-800/40 rounded-2xl">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-emerald-700 border border-emerald-400/40 flex items-center justify-center font-bold text-emerald-50 text-xs shrink-0 select-none">
+                {activeFarmerInitials}
+              </div>
+              <div className="text-xs overflow-hidden leading-tight">
+                <p className="font-semibold text-emerald-50 truncate">{activeFarmer.full_name}</p>
+                <p className="opacity-75 text-emerald-400 text-[10px] truncate">{activeFarmer.region} Region</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </aside>
+
+      {/* SECTION B: MOBILE UPPER BANNER */}
+      <div className="md:hidden bg-emerald-950 text-white p-4 flex flex-col border-b border-emerald-900 relative z-20">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 bg-emerald-400 rounded-lg flex items-center justify-center font-bold text-emerald-950 shrink-0">
+              <Sprout className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight font-sans">Ghana Farmer Financial Passport</h1>
-                <span className="bg-emerald-700/60 border border-emerald-600 font-mono text-[9px] text-emerald-200 uppercase font-bold py-0.5 px-2 rounded-full">
-                  Ghana Card Auth MVP
-                </span>
-              </div>
-              <p className="text-emerald-100/70 text-xs mt-0.5">
-                Connecting smallholder farmers to banking institutions through mobile-wallet auditable cashflows.
-              </p>
+              <span className="font-bold text-sm tracking-tight text-white block">AgriGrow</span>
+              <span className="text-[8px] text-emerald-400 font-bold uppercase tracking-wider block">Ghana Card Auth</span>
             </div>
           </div>
 
-          {/* Quick Stats & Controls */}
-          <div className="flex items-center gap-3.5 self-stretch md:self-auto justify-between md:justify-end">
-            <div className="text-right text-xs">
-              <span className="block text-emerald-300 font-semibold uppercase tracking-wider text-[9px]">Logged Farmers</span>
-              <span className="font-bold text-sm text-stone-200">{profiles.length} Active Records</span>
-            </div>
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-1 px-2.5 bg-emerald-900 hover:bg-emerald-850 border border-emerald-800 rounded-lg text-xs font-bold text-emerald-200 transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            {isMobileMenuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
+            Menu
+          </button>
+        </div>
 
-            <div className="h-8 w-px bg-emerald-800 hidden sm:block" />
+        {/* Mobile Navigation Dropdown Link Panel */}
+        {isMobileMenuOpen && (
+          <div className="mt-4 space-y-1.5 border-t border-emerald-900/60 pt-3 animate-fade-in">
+            <button
+              onClick={() => {
+                setActiveTab('ledger');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center px-4 py-2.5 rounded-lg text-left text-xs font-semibold ${
+                activeTab === 'ledger' ? 'bg-emerald-800 text-white' : 'text-emerald-300 bg-transparent'
+              }`}
+            >
+              <span className="mr-2 opacity-50 font-mono">01.</span> Sales Ledger
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('onboarding');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center px-4 py-2.5 rounded-lg text-left text-xs font-semibold ${
+                activeTab === 'onboarding' ? 'bg-emerald-800 text-white' : 'text-emerald-300 bg-transparent'
+              }`}
+            >
+              <span className="mr-2 opacity-50 font-mono">02.</span> Enroll Farmer
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('admin');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center px-4 py-2.5 rounded-lg text-left text-xs font-semibold ${
+                activeTab === 'admin' ? 'bg-emerald-800 text-white' : 'text-emerald-300 bg-transparent'
+              }`}
+            >
+              <span className="mr-2 opacity-50 font-mono">03.</span> Auditor Verify
+              {transactions.filter((t) => t.status === 'Pending').length > 0 && (
+                <span className="ml-auto bg-amber-500 text-amber-950 text-[10px] font-black w-4 h-4 rounded-full flex items-center justify-center font-mono">
+                  {transactions.filter((t) => t.status === 'Pending').length}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => {
+                setActiveTab('passport');
+                setIsMobileMenuOpen(false);
+              }}
+              className={`w-full flex items-center px-4 py-2.5 rounded-lg text-left text-xs font-semibold ${
+                activeTab === 'passport' ? 'bg-emerald-800 text-white' : 'text-emerald-300 bg-transparent'
+              }`}
+            >
+              <span className="mr-2 opacity-50 font-mono">04.</span> Bank Passport
+            </button>
+          </div>
+        )}
+      </div>
 
+      {/* SECTION C: MAIN AREA CONTAINER */}
+      <main className="flex-1 flex flex-col min-w-0 md:h-screen md:overflow-y-auto">
+        {/* 1. Offline Alert Tracker bar */}
+        <OfflineAlert
+          isSimulatedOffline={isSimulatedOffline}
+          setIsSimulatedOffline={setIsSimulatedOffline}
+        />
+
+        {/* 2. Top Header Bar */}
+        <header className="h-20 bg-white border-b border-emerald-100 px-6 sm:px-8 flex items-center justify-between shrink-0">
+          <div>
+            <h1 className="text-lg sm:text-2xl font-bold text-emerald-950">
+              {activeTab === 'ledger' && 'Sales Transaction Ledger'}
+              {activeTab === 'onboarding' && 'Enrollment Portal'}
+              {activeTab === 'admin' && 'Auditor Spotcheck'}
+              {activeTab === 'passport' && 'Bank Credit Passport'}
+            </h1>
+            <p className="text-[10px] text-stone-500 uppercase tracking-widest font-bold mt-0.5">
+              System Status:{' '}
+              <span className="text-emerald-600 font-semibold">● Synchronized (Offline Queue Ready)</span>
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
             <button
               id="reset-state-btn"
               onClick={handleResetSystemDB}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-800 hover:bg-emerald-950 text-emerald-200 hover:text-white rounded-lg text-xs font-semibold cursor-pointer border border-emerald-700 transition"
+              className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-full text-xs font-semibold transition-all cursor-pointer active:scale-95"
               title="Reset Application Database to initial state"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Reset Demo
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* 3. Main Body */}
-      <main className="flex-1 py-6 px-4 sm:px-6 max-w-7xl mx-auto w-full space-y-6">
-        {/* Toast Warning Popup banner wrapper */}
-        {toastMessage && (
-          <div
-            id="global-toast"
-            className={`p-4 rounded-xl shadow-lg border flex items-center gap-3 animate-fade-in relative transition-all ${
-              toastMessage.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                : 'bg-amber-50 border-amber-200 text-amber-950'
-            }`}
-          >
-            {toastMessage.type === 'success' ? (
-              <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
-            )}
-            <p className="text-xs sm:text-sm font-semibold">{toastMessage.text}</p>
-            <button
-              onClick={() => setToastMessage(null)}
-              className="absolute right-3.5 top-3.5 text-stone-400 hover:text-stone-700 font-bold text-xs"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* 4. Tab selection strip */}
-        <div className="border-b border-stone-200 pb-px">
-          <nav className="flex flex-wrap gap-2 -mb-px" aria-label="Tabs" id="main-navigation-tabs">
-            {/* View B: Ledger */}
-            <button
-              type="button"
-              id="nav-ledger"
-              onClick={() => setActiveTab('ledger')}
-              className={`py-3 px-4 flex items-center gap-2 border-b-2 font-semibold text-xs sm:text-sm cursor-pointer transition-all ${
-                activeTab === 'ledger'
-                  ? 'border-emerald-800 text-emerald-950 bg-emerald-50/20'
-                  : 'border-transparent text-stone-500 hover:text-stone-900'
+        {/* 3. Main Interior Space with Custom scroll padding */}
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {/* Toast Warning Popup banner wrapper */}
+          {toastMessage && (
+            <div
+              id="global-toast"
+              className={`p-4 rounded-xl shadow-lg border flex items-center gap-3 animate-fade-in relative transition-all ${
+                toastMessage.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                  : 'bg-amber-50 border-amber-200 text-amber-950'
               }`}
             >
-              <ClipboardList className="w-4.5 h-4.5" />
-              1. Sales Transactions Ledger
-            </button>
-
-            {/* View A: Registration Onboarding */}
-            <button
-              type="button"
-              id="nav-onboarding"
-              onClick={() => setActiveTab('onboarding')}
-              className={`py-3 px-4 flex items-center gap-2 border-b-2 font-semibold text-xs sm:text-sm cursor-pointer transition-all ${
-                activeTab === 'onboarding'
-                  ? 'border-emerald-800 text-emerald-950 bg-emerald-50/20'
-                  : 'border-transparent text-stone-500 hover:text-stone-900'
-              }`}
-            >
-              <UserPlus className="w-4.5 h-4.5" />
-              2. Onboard Farmer Profile
-            </button>
-
-            {/* View C: Admin Approval */}
-            <button
-              type="button"
-              id="nav-admin"
-              onClick={() => setActiveTab('admin')}
-              className={`py-3 px-4 flex items-center gap-2 border-b-2 font-semibold text-xs sm:text-sm cursor-pointer transition-all relative ${
-                activeTab === 'admin'
-                  ? 'border-emerald-800 text-emerald-950 bg-emerald-50/20'
-                  : 'border-transparent text-stone-500 hover:text-stone-900'
-              }`}
-            >
-              <ShieldAlert className="w-4.5 h-4.5" />
-              3. Auditor Verify Dashboard
-              {transactions.filter((t) => t.status === 'Pending').length > 0 && (
-                <span className="bg-amber-500 text-amber-950 text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center font-mono absolute -top-1 right-0 shadow-sm animate-pulse">
-                  {transactions.filter((t) => t.status === 'Pending').length}
-                </span>
+              {toastMessage.type === 'success' ? (
+                <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
               )}
-            </button>
-
-            {/* View D: Bank Passport Generator */}
-            <button
-              type="button"
-              id="nav-passport"
-              onClick={() => setActiveTab('passport')}
-              className={`py-3 px-4 flex items-center gap-2 border-b-2 font-semibold text-xs sm:text-sm cursor-pointer transition-all ${
-                activeTab === 'passport'
-                  ? 'border-emerald-800 text-emerald-950 bg-emerald-50/20'
-                  : 'border-transparent text-stone-500 hover:text-stone-900'
-              }`}
-            >
-              <Award className="w-4.5 h-4.5" />
-              4. Download Bank Passport
-            </button>
-          </nav>
-        </div>
-
-        {/* 5. View Renderer Switchboard */}
-        <div className="py-2 transition-all duration-300">
-          {activeTab === 'onboarding' && (
-            <OnboardingView
-              onRegisterFarmer={handleRegisterFarmer}
-              isOffline={isSimulatedOffline}
-            />
+              <p className="text-xs sm:text-sm font-semibold">{toastMessage.text}</p>
+              <button
+                onClick={() => setToastMessage(null)}
+                className="absolute right-3.5 top-3.5 text-stone-400 hover:text-stone-700 font-bold text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
           )}
 
-          {activeTab === 'ledger' && (
-            <LedgerInputView
-              profiles={profiles}
-              transactions={transactions}
-              selectedFarmerId={selectedFarmerId}
-              setSelectedFarmerId={setSelectedFarmerId}
-              onAddTransaction={handleAddTransaction}
-              isOffline={isSimulatedOffline}
-              offlineQueue={offlineQueue}
-            />
-          )}
+          {/* 4. SLEEK HIGH-END USER METRICS BENTO FOR ACTIVE PROFILE */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            {/* Total Revenue */}
+            <div className="bg-white border border-emerald-100/60 p-5 rounded-2xl shadow-xs hover:shadow-xs transition">
+              <p className="text-[10px] font-bold text-emerald-800/60 uppercase tracking-widest">Total Revenue (GHS)</p>
+              <h3 className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1">
+                GH₵{' '}
+                {activeFarmerTotalRevenue.toLocaleString('en-US', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </h3>
+              <span className="text-[10px] text-stone-400 mt-1.5 block">Verified credit reserves</span>
+            </div>
 
-          {activeTab === 'admin' && (
-            <AdminApprovalView
-              profiles={profiles}
-              transactions={transactions}
-              onToggleVerifyTransaction={handleToggleVerifyTransaction}
-              onDeleteTransaction={handleDeleteTransaction}
-            />
-          )}
+            {/* Verified Yield */}
+            <div className="bg-white border border-emerald-100/60 p-5 rounded-2xl shadow-xs hover:shadow-xs transition">
+              <p className="text-[10px] font-bold text-emerald-800/60 uppercase tracking-widest">Verified Yield</p>
+              <h3 className="text-2xl sm:text-3xl font-black text-emerald-950 mt-1">
+                {activeFarmerTotalBags}{' '}
+                <span className="text-xs sm:text-sm font-semibold text-stone-400 italic">Bags</span>
+              </h3>
+              <span className="text-[10px] text-stone-400 mt-1.5 block">
+                Primary crop: {activeFarmer?.crop_type || 'Cocoa'}
+              </span>
+            </div>
 
-          {activeTab === 'passport' && (
-            <PassportGeneratorView
-              profiles={profiles}
-              transactions={transactions}
-              selectedFarmerId={selectedFarmerId}
-              setSelectedFarmerId={setSelectedFarmerId}
-            />
-          )}
-        </div>
-      </main>
+            {/* Data Integrity */}
+            <div className="bg-white border border-emerald-100/60 p-5 rounded-2xl shadow-xs hover:shadow-xs transition">
+              <p className="text-[10px] font-bold text-emerald-800/60 uppercase tracking-widest">Data Integrity Score</p>
+              <h3
+                className={`text-2xl sm:text-3xl font-black mt-1 ${
+                  activeFarmerDataIntegrity >= 80 ? 'text-emerald-600' : 'text-amber-600'
+                }`}
+              >
+                {activeFarmerDataIntegrity}%
+              </h3>
+              <span className="text-[10px] text-stone-400 mt-1.5 block">
+                Awaiting: {activeFarmerTransactions.filter((t) => t.status === 'Pending').length} pending
+              </span>
+            </div>
 
-      {/* Footer */}
-      <footer className="bg-stone-100 border-t border-stone-200 mt-12 py-6 px-4">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between text-stone-500 text-xs gap-4">
-          <p>© 2026 Ghana Agriculture Cooperative Credit Scheme. Built with automated Ghana Card identity compliance checks.</p>
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1.5 text-emerald-800 font-semibold">
-              <Wifi className="w-3.5 h-3.5" /> Local Sync Node Clear
-            </span>
-            <span>|</span>
-            <span>Version 1.0 (MVP Release)</span>
+            {/* Identity Badge */}
+            <div className="bg-emerald-50/40 border border-emerald-100 p-5 rounded-2xl flex flex-col justify-between">
+              <div>
+                <p className="text-[10px] font-bold text-emerald-800 uppercase tracking-widest">Ghana Card ID</p>
+                <span className="text-xs font-mono font-bold text-emerald-900 block mt-1.5 truncate">
+                  {activeFarmer?.ghana_card_number || 'PENDING ONBOARD'}
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-800 mt-2.5 uppercase tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                Biometrics Bound
+              </span>
+            </div>
+          </div>
+
+          {/* 5. ACTIVE TAB VIEW CONTAINER */}
+          <div className="bg-white rounded-3xl border border-emerald-100/60 shadow-xs p-1.5 sm:p-2 animate-fade-in">
+            <div className="p-4 sm:p-6 text-stone-900">
+              {activeTab === 'onboarding' && (
+                <OnboardingView
+                  onRegisterFarmer={handleRegisterFarmer}
+                  isOffline={isSimulatedOffline}
+                />
+              )}
+
+              {activeTab === 'ledger' && (
+                <LedgerInputView
+                  profiles={profiles}
+                  transactions={transactions}
+                  selectedFarmerId={selectedFarmerId}
+                  setSelectedFarmerId={setSelectedFarmerId}
+                  onAddTransaction={handleAddTransaction}
+                  isOffline={isSimulatedOffline}
+                  offlineQueue={offlineQueue}
+                />
+              )}
+
+              {activeTab === 'admin' && (
+                <AdminApprovalView
+                  profiles={profiles}
+                  transactions={transactions}
+                  onToggleVerifyTransaction={handleToggleVerifyTransaction}
+                  onDeleteTransaction={handleDeleteTransaction}
+                />
+              )}
+
+              {activeTab === 'passport' && (
+                <PassportGeneratorView
+                  profiles={profiles}
+                  transactions={transactions}
+                  selectedFarmerId={selectedFarmerId}
+                  setSelectedFarmerId={setSelectedFarmerId}
+                />
+              )}
+            </div>
           </div>
         </div>
-      </footer>
+
+        {/* Footer */}
+        <footer className="bg-stone-50 border-t border-stone-200 mt-auto py-6 px-4 shrink-0">
+          <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between text-stone-500 text-xs gap-4">
+            <p className="text-center md:text-left">
+              © 2026 Ghana Agriculture Cooperative Credit Scheme. Built with automated Ghana Card identity compliance checks.
+            </p>
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5 text-emerald-800 font-semibold">
+                <Wifi className="w-3.5 h-3.5" /> Local Sync Node Clear
+              </span>
+              <span>|</span>
+              <span>Version 1.0 (MVP Release)</span>
+            </div>
+          </div>
+        </footer>
+      </main>
     </div>
   );
 }
