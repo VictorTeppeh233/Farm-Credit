@@ -1,0 +1,8 @@
+{
+  "name": "Agri-Fintech Financial Passport",
+  "description": "An Agri-Fintech platform for Ghanaian farmers to log transactions, verify identity, and generate verified PDF Financial Passports for bank credit applications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
